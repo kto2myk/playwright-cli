@@ -1,5 +1,321 @@
 # playwright-cli
 
+## 日本語
+
+Playwright を CLI から扱うためのツールです。coding agent と一緒に使う前提で設計されており、MCP よりもトークン効率を優先したいケースに向いています。
+
+### Playwright CLI と Playwright MCP の違い
+
+- **CLI**: coding agent がコマンドライン経由で簡潔にブラウザ操作を行う用途に向いています。巨大なツールスキーマやアクセシビリティツリーを毎回コンテキストに載せずに済むため、コードベースやテストと並行して扱いやすいです。
+- **MCP**: 永続セッションや詳細なページ内省、自己修復的な自動化、長時間のエージェントループに向いています。継続的なブラウザ状態の保持を重視する場合はこちらが有力です。詳しくは [Playwright MCP](https://github.com/microsoft/playwright-mcp) を参照してください。
+
+### 主な特徴
+
+- **トークン効率が高い**。ページ情報をそのまま LLM に押し込まない構成です。
+
+### 要件
+
+- Node.js 18 以上
+- Claude Code、GitHub Copilot、Codex、その他の coding agent
+
+## はじめに
+
+### インストール
+
+```bash
+npm install -g @playwright/cli@latest
+playwright-cli --help
+```
+
+### このリポジトリをローカルで使う場合のセットアップ
+
+この checkout をそのまま使う場合は、依存関係を入れて Chromium を 1 回取得してください。
+
+```bash
+npm install
+npx playwright install chromium
+node playwright-cli.js --help
+npm test
+```
+
+このリポジトリ内では `npx playwright-cli ...` より `node playwright-cli.js ...` を推奨します。`npx` キャッシュ依存を避けつつ、checkout 中の実装を確実に使えます。
+
+### Skills のインストール
+
+Claude Code、GitHub Copilot などはローカルにインストールされた skill を利用できます。
+
+```bash
+playwright-cli install --skills
+```
+
+### Codex について
+
+このリポジトリには Claude 系の skill 資材が同梱されていますが、Codex 向けのネイティブ skill は標準では同梱されていません。Codex では `node playwright-cli.js ...` または PATH 上の `playwright-cli ...` を直接呼ぶ運用が基本です。
+
+### skill なしでも利用可能
+
+agent に CLI を直接使わせることもできます。`playwright-cli --help` を読ませれば、利用可能コマンドを把握できます。
+
+```text
+Test the "add todo" flow on https://demo.playwright.dev/todomvc using playwright-cli.
+Check playwright-cli --help for available commands.
+```
+
+## デモ
+
+```text
+> Use playwright skills to test https://demo.playwright.dev/todomvc/.
+  Take screenshots for all successful and failing scenarios.
+```
+
+agent がコマンドを実行していても、手動で触ることはできます。
+
+```bash
+playwright-cli open https://demo.playwright.dev/todomvc/ --headed
+playwright-cli type "Buy groceries"
+playwright-cli press Enter
+playwright-cli type "Water flowers"
+playwright-cli press Enter
+playwright-cli check e21
+playwright-cli check e35
+playwright-cli screenshot
+```
+
+## Headed 実行
+
+既定では headless です。ブラウザを表示したい場合は `open` に `--headed` を付けます。
+
+```bash
+playwright-cli open https://playwright.dev --headed
+```
+
+## セッション
+
+既定ではブラウザプロファイルはメモリ上に保持されます。セッション内では cookie や storage が維持されますが、ブラウザを閉じると失われます。再起動後も状態を残したい場合は `--persistent` を使ってください。
+
+複数プロジェクトや複数用途を分けたい場合は `-s=` でセッション名を付けます。
+
+```bash
+playwright-cli open https://playwright.dev
+playwright-cli -s=example open https://example.com --persistent
+playwright-cli list
+```
+
+coding agent 側で `PLAYWRIGHT_CLI_SESSION` を指定することもできます。
+
+```bash
+PLAYWRIGHT_CLI_SESSION=todo-app claude .
+```
+
+または各コマンドの先頭に `-s=` を付けてください。
+
+```bash
+playwright-cli list                     # セッション一覧
+playwright-cli close-all                # すべてのブラウザを閉じる
+playwright-cli kill-all                 # すべてのブラウザプロセスを強制終了する
+```
+
+## モニタリング
+
+`playwright-cli show` を使うと、実行中のブラウザセッションを可視化して操作できるダッシュボードを開けます。agent が裏側でブラウザ自動化を走らせているときの観察や介入に便利です。
+
+```bash
+playwright-cli show
+```
+
+ダッシュボードには次の 2 ビューがあります。
+
+- **Session grid**: ワークスペース単位でアクティブなセッションを一覧表示し、ライブプレビュー、セッション名、URL、タイトルを確認できます。
+- **Session detail**: 選択中セッションのライブ画面、タブバー、ナビゲーション、アドレスバーを含む詳細ビューです。ビューポートをクリックすると手動操作に切り替えられます。
+
+グリッド上から、実行中セッションの終了や停止済みセッションのデータ削除も可能です。
+
+## コマンド
+
+### Core
+
+```bash
+playwright-cli open [url]               # ブラウザを開き、必要なら URL に移動
+playwright-cli goto <url>               # URL へ移動
+playwright-cli close                    # ページを閉じる
+playwright-cli type <text>              # 編集可能要素に入力
+playwright-cli click <ref> [button]     # ページ上の要素をクリック
+playwright-cli dblclick <ref> [button]  # ページ上の要素をダブルクリック
+playwright-cli fill <ref> <text>        # 要素に値を入力
+playwright-cli drag <startRef> <endRef> # ドラッグ&ドロップ
+playwright-cli hover <ref>              # ホバー
+playwright-cli select <ref> <val>       # セレクトボックスの値を選択
+playwright-cli upload <file>            # ファイルをアップロード
+playwright-cli check <ref>              # チェックボックス/ラジオをチェック
+playwright-cli uncheck <ref>            # チェックボックス/ラジオのチェックを外す
+playwright-cli snapshot                 # 要素 ref を得るためのスナップショットを取得
+playwright-cli snapshot --filename=f    # スナップショットを指定ファイルに保存
+playwright-cli eval <func> [ref]        # ページまたは要素で JS を評価
+playwright-cli dialog-accept [prompt]   # ダイアログを受諾
+playwright-cli dialog-dismiss           # ダイアログを閉じる
+playwright-cli resize <w> <h>           # ウィンドウサイズを変更
+```
+
+### Navigation
+
+```bash
+playwright-cli go-back                  # 戻る
+playwright-cli go-forward               # 進む
+playwright-cli reload                   # 再読込
+```
+
+### Keyboard
+
+```bash
+playwright-cli press <key>              # キー入力
+playwright-cli keydown <key>            # キーを押下
+playwright-cli keyup <key>              # キーを離す
+```
+
+### Mouse
+
+```bash
+playwright-cli mousemove <x> <y>        # マウス移動
+playwright-cli mousedown [button]       # ボタン押下
+playwright-cli mouseup [button]         # ボタン解放
+playwright-cli mousewheel <dx> <dy>     # スクロール
+```
+
+### Save as
+
+```bash
+playwright-cli screenshot [ref]         # ページまたは要素のスクリーンショット
+playwright-cli screenshot --filename=f  # ファイル名指定で保存
+playwright-cli pdf                      # PDF 保存
+playwright-cli pdf --filename=page.pdf  # ファイル名指定で PDF 保存
+```
+
+### Tabs
+
+```bash
+playwright-cli tab-list                 # タブ一覧
+playwright-cli tab-new [url]            # 新規タブ
+playwright-cli tab-close [index]        # タブを閉じる
+playwright-cli tab-select <index>       # タブを選択
+```
+
+### Storage
+
+```bash
+playwright-cli state-save [filename]    # ストレージ状態を保存
+playwright-cli state-load <filename>    # ストレージ状態を読み込み
+
+# Cookies
+playwright-cli cookie-list [--domain]   # cookie 一覧
+playwright-cli cookie-get <name>        # cookie を取得
+playwright-cli cookie-set <name> <val>  # cookie を設定
+playwright-cli cookie-delete <name>     # cookie を削除
+playwright-cli cookie-clear             # cookie を全削除
+
+# LocalStorage
+playwright-cli localstorage-list        # localStorage 一覧
+playwright-cli localstorage-get <key>   # localStorage を取得
+playwright-cli localstorage-set <k> <v> # localStorage を設定
+playwright-cli localstorage-delete <k>  # localStorage を削除
+playwright-cli localstorage-clear       # localStorage を全削除
+
+# SessionStorage
+playwright-cli sessionstorage-list         # sessionStorage 一覧
+playwright-cli sessionstorage-get <k>      # sessionStorage を取得
+playwright-cli sessionstorage-set <k> <v>  # sessionStorage を設定
+playwright-cli sessionstorage-delete <k>   # sessionStorage を削除
+playwright-cli sessionstorage-clear        # sessionStorage を全削除
+```
+
+### Network
+
+```bash
+playwright-cli route <pattern> [opts]   # ネットワークリクエストをモック
+playwright-cli route-list               # アクティブなルート一覧
+playwright-cli unroute [pattern]        # ルートを削除
+```
+
+### DevTools
+
+```bash
+playwright-cli console [min-level]      # console メッセージ一覧
+playwright-cli network                  # 読み込み以降のネットワークリクエスト一覧
+playwright-cli run-code <code>          # Playwright コード断片を実行
+playwright-cli tracing-start            # trace 記録開始
+playwright-cli tracing-stop             # trace 記録停止
+playwright-cli video-start              # 動画記録開始
+playwright-cli video-stop [filename]    # 動画記録停止
+```
+
+### open の主なオプション
+
+```bash
+playwright-cli open --browser=chrome    # ブラウザ種別を指定
+playwright-cli open --extension         # ブラウザ拡張経由で接続
+playwright-cli open --persistent        # 永続プロファイルを利用
+playwright-cli open --profile=<path>    # カスタムプロファイルディレクトリを指定
+playwright-cli open --config=file.json  # 設定ファイルを使用
+playwright-cli close                    # ブラウザを閉じる
+playwright-cli delete-data              # 既定セッションのデータを削除
+```
+
+## スナップショット
+
+各コマンドの後に、現在のブラウザ状態を表す snapshot が出力されます。
+
+```bash
+> playwright-cli goto https://example.com
+### Page
+- Page URL: https://example.com/
+- Page Title: Example Domain
+### Snapshot
+[Snapshot](.playwright-cli/page-2026-02-14T19-22-42-679Z.yml)
+```
+
+必要なときは `playwright-cli snapshot` で明示的に取得できます。`--filename` を付けない場合はタイムスタンプ付きで自動命名されます。
+
+## ローカルインストール
+
+グローバル `playwright-cli` が使えない場合は `npx playwright-cli` で実行できます。
+
+```bash
+npx playwright-cli open https://example.com
+npx playwright-cli click e1
+```
+
+このリポジトリの checkout 内では、ローカル entrypoint を直接呼ぶ方法も使えます。
+
+```bash
+node playwright-cli.js open https://example.com
+node playwright-cli.js click e1
+```
+
+## 設定ファイル
+
+JSON 設定ファイルを `--config` で渡せます。既定では `.playwright/cli.config.json` を読み込みます。
+
+```bash
+playwright-cli --config path/to/config.json open example.com
+```
+
+設定スキーマと環境変数一覧は、以下の英語セクションにも完全な形で掲載しています。
+
+## 具体的なタスク
+
+インストールされる skill には次のようなリファレンスが含まれます。
+
+- **Request mocking**: ネットワークリクエストのインターセプトとモック
+- **Running Playwright code**: 任意の Playwright コード実行
+- **Browser session management**: 複数セッションの管理
+- **Storage state**: cookie と storage の保存・復元
+- **Test generation**: 操作からのテスト生成
+- **Tracing**: 実行 trace の記録と調査
+- **Video recording**: ブラウザ操作動画の記録
+
+---
+
+## English
+
 Playwright CLI with SKILLS
 
 ### Playwright CLI vs Playwright MCP
