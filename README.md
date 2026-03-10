@@ -50,7 +50,16 @@ playwright-cli install --skills
 
 ### Codex について
 
-このリポジトリには Claude 系の skill 資材が同梱されていますが、Codex 向けのネイティブ skill は標準では同梱されていません。Codex では `node playwright-cli.js ...` または PATH 上の `playwright-cli ...` を直接呼ぶ運用が基本です。
+このリポジトリには Codex 向け skill も同梱されています。Claude 向け skill と同じ内容を `.codex/skills/playwright-cli/` にミラーしているため、clone 後にそのまま共有できます。
+
+Codex で使う場合は、必要に応じて次のようにローカルの skill ディレクトリへコピーしてください。
+
+```bash
+mkdir -p ~/.codex/skills
+cp -R .codex/skills/playwright-cli ~/.codex/skills/playwright-cli
+```
+
+インストール後は Codex から `playwright-cli` skill として利用できます。CLI 実行自体は、引き続き `node playwright-cli.js ...` または PATH 上の `playwright-cli ...` を使えます。
 
 ### skill なしでも利用可能
 
@@ -627,7 +636,16 @@ node playwright-cli.js open https://example.com
 node playwright-cli.js click e1
 ```
 
-If you are using Codex, this repository does not currently ship a Codex-native skill. The bundled `skills/playwright-cli/` content is aimed at Claude-style skill installation, while Codex can use the local CLI directly with `node playwright-cli.js ...`.
+If you are using Codex, this repository also ships a Codex-native copy of the same skill under `.codex/skills/playwright-cli/`.
+
+You can install it into your local Codex skills directory with:
+
+```bash
+mkdir -p ~/.codex/skills
+cp -R .codex/skills/playwright-cli ~/.codex/skills/playwright-cli
+```
+
+After copying, Codex can use the bundled skill directly. You can still invoke the local CLI with `node playwright-cli.js ...` when working from this checkout.
 
 ## Configuration file
 
