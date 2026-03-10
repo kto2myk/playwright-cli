@@ -27,6 +27,19 @@ npm install -g @playwright/cli@latest
 playwright-cli --help
 ```
 
+### Local repo setup
+
+If you are working inside this repository, install dependencies locally and fetch the browser once:
+
+```bash
+npm install
+npx playwright install chromium
+node playwright-cli.js --help
+npm test
+```
+
+For local repo usage, prefer `node playwright-cli.js ...` over `npx playwright-cli ...`. This avoids `npx` cache issues and guarantees you are using the checked-out version.
+
 ### Installing skills
 
 Claude Code, GitHub Copilot and others will use the locally installed skills.
@@ -290,6 +303,15 @@ In some cases you might want to install playwright-cli locally. If running the g
 npx playwright-cli open https://example.com
 npx playwright-cli click e1
 ```
+
+When working from this repository checkout, you can invoke the local entrypoint directly:
+
+```bash
+node playwright-cli.js open https://example.com
+node playwright-cli.js click e1
+```
+
+If you are using Codex, this repository does not currently ship a Codex-native skill. The bundled `skills/playwright-cli/` content is aimed at Claude-style skill installation, while Codex can use the local CLI directly with `node playwright-cli.js ...`.
 
 ## Configuration file
 
